@@ -1,5 +1,31 @@
 <resources>
     <string name="app_name">Мои дела</string>
-    <string name="greeting">Привет, Android</string>
-    <string name="items_loaded">Дел в хранилище: %1$d</string>
+
+    <!-- Экран редактирования -->
+    <string name="edit_title">Дело</string>
+    <string name="edit_save">Сохранить</string>
+    <string name="edit_saved">Сохранено</string>
+    <string name="edit_text_label">Что надо сделать?</string>
+    <string name="edit_deadline_title">Дедлайн</string>
+    <string name="edit_deadline_value">Дедлайн: %1$s</string>
+    <string name="edit_deadline_none">Дедлайн не задан</string>
+    <string name="edit_deadline_pick">Выбрать дату</string>
+    <string name="edit_deadline_clear">Убрать</string>
+    <string name="edit_done">Дело сделано</string>
+    <string name="edit_color_title">Цвет:</string>
+    <string name="edit_color_hint">Долгое нажатие на палитру — свой цвет</string>
+    <string name="edit_color_custom">Свой цвет</string>
+    <string name="edit_importance_title">Важность:</string>
+    <string name="importance_low">Неважно</string>
+    <string name="importance_normal">Обычно</string>
+    <string name="importance_high">Срочно</string>
+
+    <!-- Диалоги и выбор цвета -->
+    <string name="dialog_ok">OK</string>
+    <string name="dialog_cancel">Отмена</string>
+    <string name="color_picker_title">Цвет</string>
+    <string name="color_picker_brightness">Яркость:</string>
+    <string name="color_picker_done">Готово</string>
+    <string name="close">Закрыть</string>
+    <string name="selected">Выбрано</string>
 </resources>

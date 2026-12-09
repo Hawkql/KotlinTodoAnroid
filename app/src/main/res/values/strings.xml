@@ -1,5 +1,31 @@
 <resources>
     <string name="app_name">ToDos</string>
-    <string name="greeting">Hello Android</string>
-    <string name="items_loaded">Items in storage: %1$d</string>
+
+    <!-- Edit screen -->
+    <string name="edit_title">Task</string>
+    <string name="edit_save">Save</string>
+    <string name="edit_saved">Saved</string>
+    <string name="edit_text_label">What needs to be done?</string>
+    <string name="edit_deadline_title">Deadline</string>
+    <string name="edit_deadline_value">Deadline: %1$s</string>
+    <string name="edit_deadline_none">No deadline</string>
+    <string name="edit_deadline_pick">Pick a date</string>
+    <string name="edit_deadline_clear">Remove</string>
+    <string name="edit_done">Task is done</string>
+    <string name="edit_color_title">Color:</string>
+    <string name="edit_color_hint">Long press the palette to pick your own color</string>
+    <string name="edit_color_custom">Custom color</string>
+    <string name="edit_importance_title">Importance:</string>
+    <string name="importance_low">Low</string>
+    <string name="importance_normal">Normal</string>
+    <string name="importance_high">Urgent</string>
+
+    <!-- Dialogs and color picker -->
+    <string name="dialog_ok">OK</string>
+    <string name="dialog_cancel">Cancel</string>
+    <string name="color_picker_title">Color</string>
+    <string name="color_picker_brightness">Brightness:</string>
+    <string name="color_picker_done">Done</string>
+    <string name="close">Close</string>
+    <string name="selected">Selected</string>
 </resources>
