@@ -1,0 +1,13 @@
+<resources>
+    <!-- Основная тема приложения. Цвета и шрифты экранов задаёт Compose (ui/theme),
+         здесь — только то, что система рисует до старта Compose. -->
+    <style name="Theme.ToDos" parent="android:Theme.Material.Light.NoActionBar" />
+
+    <!-- Тема стартового экрана: на Android 12+ её читает система,
+         на старых версиях — библиотека androidx.core:core-splashscreen. -->
+    <style name="Theme.ToDos.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/brand</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <item name="postSplashScreenTheme">@style/Theme.ToDos</item>
+    </style>
+</resources>

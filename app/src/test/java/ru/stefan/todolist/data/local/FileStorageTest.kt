@@ -142,4 +142,13 @@ class FileStorageTest {
         val s = storage(f).apply { load() }
         assertEquals(listOf(id("b")), s.items.map { it.uid })
     }
+
+    @Test
+    fun `save to unwritable location does not throw`() {
+        val notADir = tmp.newFile("plain-file")
+        val s = storage(File(notADir, "todos.json"))
+        s.add(item("a"))
+        s.save()
+        assertEquals(1, s.items.size)
+    }
 }

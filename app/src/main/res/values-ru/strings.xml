@@ -1,3 +1,5 @@
 <resources>
-    <string name="app_name">Список дел</string>
+    <string name="app_name">Мои дела</string>
+    <string name="greeting">Привет, Android</string>
+    <string name="items_loaded">Дел в хранилище: %1$d</string>
 </resources>

@@ -1,0 +1,6 @@
+<resources>
+    <color name="brand">#FF3F51B5</color>
+    <color name="brand_dark">#FF1A237E</color>
+    <color name="icon_check">#FFFFFFFF</color>
+    <color name="icon_accent">#FFFFC107</color>
+</resources>
