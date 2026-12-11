@@ -7,9 +7,8 @@ import androidx.activity.enableEdgeToEdge
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import org.slf4j.LoggerFactory
 import ru.stefan.todolist.data.local.FileStorage
-import ru.stefan.todolist.domain.model.TodoItem
-import ru.stefan.todolist.ui.edit.EditTodoRoute
-import ru.stefan.todolist.ui.edit.EditTodoState
+import ru.stefan.todolist.ui.TodoStore
+import ru.stefan.todolist.ui.navigation.TodoNavHost
 import ru.stefan.todolist.ui.theme.ToDosTheme
 import java.io.File
 
@@ -17,8 +16,8 @@ class MainActivity : ComponentActivity() {
 
     private val log = LoggerFactory.getLogger(MainActivity::class.java)
 
-    private val storage by lazy {
-        FileStorage(File(filesDir, TODOS_FILE)).also { it.load() }
+    private val store by lazy {
+        TodoStore(FileStorage(File(filesDir, TODOS_FILE)).also { it.load() })
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -29,18 +28,9 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             ToDosTheme {
-                EditTodoRoute(
-                    initialState = EditTodoState(),
-                    onSave = ::saveItem,
-                )
+                TodoNavHost(store = store)
             }
         }
-    }
-
-    private fun saveItem(item: TodoItem) {
-        log.info("saveItem: {} importance={} done={}", item.uid, item.importance, item.isDone)
-        storage.add(item)
-        storage.save()
     }
 
     override fun onDestroy() {

@@ -16,13 +16,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -33,11 +32,12 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import ru.stefan.todolist.R
 import ru.stefan.todolist.domain.model.Importance
+import ru.stefan.todolist.ui.components.AppIcons
+import ru.stefan.todolist.ui.components.DONE_ALPHA
 import ru.stefan.todolist.ui.theme.ToDosTheme
 import java.time.LocalDate
 
 private val WideLayoutMinWidth = 600.dp
-private const val DONE_ALPHA = 0.45f
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -47,14 +47,19 @@ fun EditTodoScreen(
     customColor: Color?,
     onOpenColorPicker: () -> Unit,
     onSave: () -> Unit,
+    onBack: () -> Unit,
     modifier: Modifier = Modifier,
-    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     Scaffold(
         modifier = modifier,
         topBar = {
             CenterAlignedTopAppBar(
                 title = { Text(stringResource(R.string.edit_title)) },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(AppIcons.ArrowBack, contentDescription = stringResource(R.string.back))
+                    }
+                },
                 actions = {
                     TextButton(onClick = onSave, enabled = state.canSave) {
                         Text(stringResource(R.string.edit_save))
@@ -62,7 +67,6 @@ fun EditTodoScreen(
                 },
             )
         },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { innerPadding ->
         EditTodoContent(
             state = state,
@@ -179,6 +183,7 @@ private fun PreviewScreen(state: EditTodoState) {
             customColor = null,
             onOpenColorPicker = {},
             onSave = {},
+            onBack = {},
         )
     }
 }

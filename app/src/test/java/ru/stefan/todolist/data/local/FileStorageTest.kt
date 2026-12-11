@@ -67,6 +67,26 @@ class FileStorageTest {
     }
 
     @Test
+    fun `insert puts item back to its old position`() {
+        val s = storage()
+        s.add(item("a")); s.add(item("b")); s.add(item("c"))
+        val b = s.items[1]
+        s.remove(b.uid)
+        s.insert(1, b)
+        assertEquals(listOf(id("a"), id("b"), id("c")), s.items.map { it.uid })
+    }
+
+    @Test
+    fun `insert out of range or existing uid behaves like add`() {
+        val s = storage()
+        s.add(item("a"))
+        s.insert(10, item("b"))
+        s.insert(0, item("a").copy(isDone = true))
+        assertEquals(listOf(id("a"), id("b")), s.items.map { it.uid })
+        assertTrue(s.items.first().isDone)
+    }
+
+    @Test
     fun `items cannot be changed from outside`() {
         val s = storage()
         s.add(item("a"))

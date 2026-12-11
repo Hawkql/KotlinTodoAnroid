@@ -3,6 +3,7 @@ agp = "9.5.3"
 kotlin = "2.4.21"
 composeBom = "2026.12.00"
 activityCompose = "1.13.0"
+navigationCompose = "2.10.2"
 coreSplashscreen = "1.2.0"
 slf4j = "2.0.17"
 logbackAndroid = "3.0.0"
@@ -18,6 +19,7 @@ androidx-compose-ui-tooling = { group = "androidx.compose.ui", name = "ui-toolin
 androidx-compose-ui-tooling-preview = { group = "androidx.compose.ui", name = "ui-tooling-preview" }
 androidx-compose-material3 = { group = "androidx.compose.material3", name = "material3" }
 androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activityCompose" }
+androidx-navigation-compose = { group = "androidx.navigation", name = "navigation-compose", version.ref = "navigationCompose" }
 
 # Splash screen (совместимость с Android < 12)
 androidx-core-splashscreen = { group = "androidx.core", name = "core-splashscreen", version.ref = "coreSplashscreen" }

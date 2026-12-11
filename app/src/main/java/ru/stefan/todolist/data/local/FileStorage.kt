@@ -36,6 +36,18 @@ class FileStorage(
         }
     }
 
+    fun insert(index: Int, item: TodoItem) {
+        if (item.uid in _items || index >= _items.size) {
+            add(item)
+            return
+        }
+        val entries = _items.values.toMutableList()
+        entries.add(index.coerceAtLeast(0), item)
+        _items.clear()
+        entries.forEach { _items[it.uid] = it }
+        log.info("insert: item {} at {}, total {}", item.uid, index, _items.size)
+    }
+
     fun remove(uid: UUID): Boolean {
         val removed = _items.remove(uid) != null
         if (removed) {

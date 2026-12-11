@@ -1,10 +1,20 @@
 <resources>
     <string name="app_name">ToDos</string>
 
+    <!-- List screen -->
+    <string name="list_title">My tasks</string>
+    <string name="list_empty">No tasks yet.\nTap «+» to add one.</string>
+    <string name="list_add">New task</string>
+    <string name="list_deadline">Due %1$s</string>
+    <string name="list_delete">Delete</string>
+    <string name="list_deleted">Task deleted</string>
+    <string name="list_undo">Undo</string>
+    <string name="list_importance_high">Urgent</string>
+    <string name="list_importance_low">Not important</string>
+
     <!-- Edit screen -->
     <string name="edit_title">Task</string>
     <string name="edit_save">Save</string>
-    <string name="edit_saved">Saved</string>
     <string name="edit_text_label">What needs to be done?</string>
     <string name="edit_deadline_title">Deadline</string>
     <string name="edit_deadline_value">Deadline: %1$s</string>
@@ -28,4 +38,5 @@
     <string name="color_picker_done">Done</string>
     <string name="close">Close</string>
     <string name="selected">Selected</string>
+    <string name="back">Back</string>
 </resources>

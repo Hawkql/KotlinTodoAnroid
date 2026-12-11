@@ -1,10 +1,20 @@
 <resources>
     <string name="app_name">Мои дела</string>
 
+    <!-- Экран списка -->
+    <string name="list_title">Мои дела</string>
+    <string name="list_empty">Дел пока нет.\nНажмите «+», чтобы добавить.</string>
+    <string name="list_add">Новое дело</string>
+    <string name="list_deadline">До %1$s</string>
+    <string name="list_delete">Удалить</string>
+    <string name="list_deleted">Дело удалено</string>
+    <string name="list_undo">Отменить</string>
+    <string name="list_importance_high">Срочно</string>
+    <string name="list_importance_low">Неважно</string>
+
     <!-- Экран редактирования -->
     <string name="edit_title">Дело</string>
     <string name="edit_save">Сохранить</string>
-    <string name="edit_saved">Сохранено</string>
     <string name="edit_text_label">Что надо сделать?</string>
     <string name="edit_deadline_title">Дедлайн</string>
     <string name="edit_deadline_value">Дедлайн: %1$s</string>
@@ -28,4 +38,5 @@
     <string name="color_picker_done">Готово</string>
     <string name="close">Закрыть</string>
     <string name="selected">Выбрано</string>
+    <string name="back">Назад</string>
 </resources>
