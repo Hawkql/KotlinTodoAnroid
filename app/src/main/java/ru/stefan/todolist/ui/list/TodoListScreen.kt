@@ -1,6 +1,7 @@
 package ru.stefan.todolist.ui.list
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -12,6 +13,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
@@ -21,59 +24,67 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.launch
 import ru.stefan.todolist.R
 import ru.stefan.todolist.domain.model.Importance
-import ru.stefan.todolist.domain.model.TodoItem
 import ru.stefan.todolist.ui.components.AppIcons
 import ru.stefan.todolist.ui.theme.ToDosTheme
 import java.time.LocalDateTime
 import java.util.UUID
 
-private val FabSpace = 88.dp
-
+/**
+ * Компоненты главного экрана (ДЗ-5, задание 1): вход → выход, зависимости.
+ *
+ * - TodoListScreen: TodoListState → TodoListAction (onAction), onItemClick(uid), onAddClick.
+ *   Зависимостей нет.
+ * - TodoRow: TodoListItem → onClick, onDoneChange(Boolean). Зависимостей нет.
+ * - SwipeToDeleteBox: content → onDelete. Внутри только состояние жеста (не состояние экрана).
+ * - Snackbar «Дело удалено»: state.lastDeleted → UndoDelete / UndoDismissed.
+ * - Snackbar ошибки: state.error → ErrorShown.
+ * - TodoListReducer.reduce: (TodoListState, TodoListAction) → TodoListUpdate (состояние + эффекты).
+ *   Чистая функция, зависимостей нет.
+ * - TodoListViewModel: TodoListAction → StateFlow<TodoListState>.
+ *   Зависимости: TodoListService, функция reduce, Logger.
+ * - TodoListService (FileTodoListService): эффект → TodoListAction (ItemsLoaded / RequestFailed).
+ *   Зависимости: FileStorage, CoroutineDispatcher.
+ * - AppGraph: создаёт и связывает FileStorage, сервис, фабрику ViewModel.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TodoListScreen(
-    items: List<TodoItem>,
+    state: TodoListState,
+    onAction: (TodoListAction) -> Unit,
     onItemClick: (UUID) -> Unit,
     onAddClick: () -> Unit,
-    onDoneChange: (TodoItem, Boolean) -> Unit,
-    onDelete: (TodoItem) -> Unit,
-    onRestore: (index: Int, item: TodoItem) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
-    val deletedMessage = stringResource(R.string.list_deleted)
-    val undoLabel = stringResource(R.string.list_undo)
 
-    val deleteWithUndo: (TodoItem) -> Unit = { item ->
-        val index = items.indexOf(item)
-        onDelete(item)
-        scope.launch {
-            snackbarHostState.currentSnackbarData?.dismiss()
-            val result = snackbarHostState.showSnackbar(
-                message = deletedMessage,
-                actionLabel = undoLabel,
-                withDismissAction = true,
-                duration = SnackbarDuration.Long,
-            )
-            if (result == SnackbarResult.ActionPerformed) onRestore(index, item)
-        }
-    }
+    UndoSnackbar(state.lastDeleted, snackbarHostState, onAction)
+    ErrorSnackbar(state.error, snackbarHostState, onAction)
 
     Scaffold(
         modifier = modifier,
-        topBar = { TopAppBar(title = { Text(stringResource(R.string.list_title)) }) },
+        topBar = {
+            Column {
+                TopAppBar(
+                    title = { Text(stringResource(R.string.list_title)) },
+                    actions = {
+                        IconButton(onClick = { onAction(TodoListAction.Refresh) }) {
+                            Icon(AppIcons.Refresh, contentDescription = stringResource(R.string.list_refresh))
+                        }
+                    },
+                )
+                if (state.isLoading) LinearProgressIndicator(Modifier.fillMaxWidth())
+            }
+        },
         floatingActionButton = {
             FloatingActionButton(onClick = onAddClick) {
                 Icon(AppIcons.Add, contentDescription = stringResource(R.string.list_add))
@@ -81,8 +92,8 @@ fun TodoListScreen(
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { innerPadding ->
-        if (items.isEmpty()) {
-            EmptyList(Modifier.padding(innerPadding))
+        if (state.items.isEmpty()) {
+            if (!state.isLoading) EmptyList(Modifier.padding(innerPadding))
         } else {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                 LazyColumn(
@@ -94,15 +105,15 @@ fun TodoListScreen(
                         bottom = innerPadding.calculateBottomPadding() + FabSpace,
                     ),
                 ) {
-                    items(items, key = { it.uid }) { item ->
+                    items(state.items, key = { it.uid }) { item ->
                         SwipeToDeleteBox(
-                            onDelete = { deleteWithUndo(item) },
+                            onDelete = { onAction(TodoListAction.Delete(item.uid)) },
                             modifier = Modifier.animateItem(),
                         ) {
                             TodoRow(
                                 item = item,
                                 onClick = { onItemClick(item.uid) },
-                                onDoneChange = { onDoneChange(item, it) },
+                                onDoneChange = { onAction(TodoListAction.ToggleDone(item.uid, it)) },
                             )
                         }
                         HorizontalDivider()
@@ -110,6 +121,52 @@ fun TodoListScreen(
                 }
             }
         }
+    }
+}
+
+private val FabSpace = 88.dp
+
+@Composable
+private fun UndoSnackbar(
+    deleted: DeletedItem?,
+    snackbarHostState: SnackbarHostState,
+    onAction: (TodoListAction) -> Unit,
+) {
+    val message = stringResource(R.string.list_deleted)
+    val undoLabel = stringResource(R.string.list_undo)
+    LaunchedEffect(deleted) {
+        if (deleted == null) return@LaunchedEffect
+        val result = snackbarHostState.showSnackbar(
+            message = message,
+            actionLabel = undoLabel,
+            withDismissAction = true,
+            duration = SnackbarDuration.Long,
+        )
+        onAction(
+            if (result == SnackbarResult.ActionPerformed) {
+                TodoListAction.UndoDelete
+            } else {
+                TodoListAction.UndoDismissed(deleted.item.uid)
+            },
+        )
+    }
+}
+
+@Composable
+private fun ErrorSnackbar(
+    error: TodoListError?,
+    snackbarHostState: SnackbarHostState,
+    onAction: (TodoListAction) -> Unit,
+) {
+    val message = when (error) {
+        TodoListError.LOAD -> stringResource(R.string.list_error_load)
+        TodoListError.SAVE -> stringResource(R.string.list_error_save)
+        null -> null
+    }
+    LaunchedEffect(error) {
+        if (message == null) return@LaunchedEffect
+        snackbarHostState.showSnackbar(message, withDismissAction = true)
+        onAction(TodoListAction.ErrorShown)
     }
 }
 
@@ -125,28 +182,40 @@ private fun EmptyList(modifier: Modifier = Modifier) {
     }
 }
 
+private fun previewItem(
+    text: String,
+    importance: Importance = Importance.NORMAL,
+    colorArgb: Int = 0xFFFFFFFF.toInt(),
+    deadline: LocalDateTime? = null,
+    isDone: Boolean = false,
+) = TodoListItem(UUID.randomUUID(), text, importance, colorArgb, deadline, isDone)
+
 internal val previewItems = listOf(
-    TodoItem(text = "Купить хлеб", importance = Importance.NORMAL),
-    TodoItem(
+    previewItem("Купить хлеб"),
+    previewItem(
         text = "Подготовиться к защите ДЗ: повторить навигацию, подъём состояния, " +
             "ключи в LazyColumn и SwipeToDismissBox, проверить поворот экрана",
         importance = Importance.HIGH,
-        color = android.graphics.Color.valueOf(0xFFFFEB3B.toInt()),
+        colorArgb = 0xFFFFEB3B.toInt(),
         deadline = LocalDateTime.of(2026, 12, 31, 23, 59),
     ),
-    TodoItem(text = "Полить цветы", importance = Importance.LOW, isDone = true),
-    TodoItem(
-        text = "Позвонить маме",
-        importance = Importance.NORMAL,
-        color = android.graphics.Color.valueOf(0xFF4CAF50.toInt()),
-    ),
+    previewItem("Полить цветы", importance = Importance.LOW, isDone = true),
+    previewItem("Позвонить маме", colorArgb = 0xFF4CAF50.toInt()),
 )
 
 @Preview(name = "Список", showSystemUi = true, device = "spec:width=411dp,height=891dp")
 @Composable
 private fun TodoListScreenPreview() {
     ToDosTheme(dynamicColor = false) {
-        TodoListScreen(previewItems, {}, {}, { _, _ -> }, {}, { _, _ -> })
+        TodoListScreen(TodoListState(items = previewItems), {}, {}, {})
+    }
+}
+
+@Preview(name = "Загрузка", showSystemUi = true, device = "spec:width=411dp,height=891dp")
+@Composable
+private fun TodoListScreenLoadingPreview() {
+    ToDosTheme(dynamicColor = false) {
+        TodoListScreen(TodoListState(isLoading = true), {}, {}, {})
     }
 }
 
@@ -154,6 +223,6 @@ private fun TodoListScreenPreview() {
 @Composable
 private fun TodoListScreenEmptyPreview() {
     ToDosTheme(dynamicColor = false) {
-        TodoListScreen(emptyList(), {}, {}, { _, _ -> }, {}, { _, _ -> })
+        TodoListScreen(TodoListState(), {}, {}, {})
     }
 }

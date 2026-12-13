@@ -134,7 +134,8 @@ class FileStorageTest {
     fun `completely broken file gives empty list`() {
         val f = file()
         f.writeText("{это не json")
-        val s = storage(f).apply { load() }
+        val s = storage(f)
+        assertFalse(s.load())
         assertTrue(s.items.isEmpty())
     }
 
@@ -168,7 +169,7 @@ class FileStorageTest {
         val notADir = tmp.newFile("plain-file")
         val s = storage(File(notADir, "todos.json"))
         s.add(item("a"))
-        s.save()
+        assertFalse(s.save())
         assertEquals(1, s.items.size)
     }
 }

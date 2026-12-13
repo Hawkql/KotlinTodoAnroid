@@ -11,6 +11,9 @@
     <string name="list_undo">Отменить</string>
     <string name="list_importance_high">Срочно</string>
     <string name="list_importance_low">Неважно</string>
+    <string name="list_refresh">Обновить</string>
+    <string name="list_error_load">Не удалось загрузить дела</string>
+    <string name="list_error_save">Не удалось сохранить изменения. Список перечитан.</string>
 
     <!-- Экран редактирования -->
     <string name="edit_title">Дело</string>

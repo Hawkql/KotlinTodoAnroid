@@ -47,7 +47,6 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import ru.stefan.todolist.R
 import ru.stefan.todolist.domain.model.Importance
-import ru.stefan.todolist.domain.model.TodoItem
 import ru.stefan.todolist.ui.components.AppIcons
 import ru.stefan.todolist.ui.components.DONE_ALPHA
 import ru.stefan.todolist.ui.theme.ToDosTheme
@@ -56,7 +55,7 @@ import java.time.format.FormatStyle
 
 @Composable
 fun TodoRow(
-    item: TodoItem,
+    item: TodoListItem,
     onClick: () -> Unit,
     onDoneChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
@@ -92,14 +91,14 @@ fun TodoRow(
         }
         Spacer(Modifier.width(12.dp))
         ColorDot(
-            color = Color(item.color.toArgb()),
+            color = Color(item.colorArgb),
             modifier = Modifier.padding(top = 16.dp),
         )
     }
 }
 
 @Composable
-private fun TodoText(item: TodoItem) {
+private fun TodoText(item: TodoListItem) {
     val marker = when (item.importance) {
         Importance.HIGH -> "‼ " to MaterialTheme.colorScheme.error
         Importance.LOW -> "↓ " to MaterialTheme.colorScheme.onSurfaceVariant

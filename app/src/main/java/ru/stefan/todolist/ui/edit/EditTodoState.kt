@@ -5,6 +5,7 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
 import ru.stefan.todolist.domain.model.Importance
 import ru.stefan.todolist.domain.model.TodoItem
+import ru.stefan.todolist.ui.list.TodoListItem
 import java.time.LocalDate
 import java.time.LocalTime
 import java.util.UUID
@@ -37,6 +38,15 @@ data class EditTodoState(
             text = item.text,
             importance = item.importance,
             colorArgb = item.color.toArgb(),
+            deadline = item.deadline?.toLocalDate(),
+            isDone = item.isDone,
+        )
+
+        fun from(item: TodoListItem) = EditTodoState(
+            uid = item.uid,
+            text = item.text,
+            importance = item.importance,
+            colorArgb = item.colorArgb,
             deadline = item.deadline?.toLocalDate(),
             isDone = item.isDone,
         )

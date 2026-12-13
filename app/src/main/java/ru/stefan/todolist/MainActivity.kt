@@ -4,20 +4,19 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import org.slf4j.LoggerFactory
-import ru.stefan.todolist.data.local.FileStorage
-import ru.stefan.todolist.ui.TodoStore
+import ru.stefan.todolist.ui.list.TodoListViewModel
 import ru.stefan.todolist.ui.navigation.TodoNavHost
 import ru.stefan.todolist.ui.theme.ToDosTheme
-import java.io.File
 
 class MainActivity : ComponentActivity() {
 
     private val log = LoggerFactory.getLogger(MainActivity::class.java)
 
-    private val store by lazy {
-        TodoStore(FileStorage(File(filesDir, TODOS_FILE)).also { it.load() })
+    private val listViewModel: TodoListViewModel by viewModels {
+        (application as TodoApplication).graph.todoListViewModelFactory
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -28,7 +27,7 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             ToDosTheme {
-                TodoNavHost(store = store)
+                TodoNavHost(listViewModel = listViewModel)
             }
         }
     }
@@ -36,9 +35,5 @@ class MainActivity : ComponentActivity() {
     override fun onDestroy() {
         log.info("onDestroy: isFinishing={}", isFinishing)
         super.onDestroy()
-    }
-
-    private companion object {
-        const val TODOS_FILE = "todos.json"
     }
 }

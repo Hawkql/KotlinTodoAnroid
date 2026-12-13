@@ -11,6 +11,9 @@
     <string name="list_undo">Undo</string>
     <string name="list_importance_high">Urgent</string>
     <string name="list_importance_low">Not important</string>
+    <string name="list_refresh">Refresh</string>
+    <string name="list_error_load">Could not load tasks</string>
+    <string name="list_error_save">Could not save changes. The list was reloaded.</string>
 
     <!-- Edit screen -->
     <string name="edit_title">Task</string>

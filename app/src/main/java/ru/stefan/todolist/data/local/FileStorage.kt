@@ -15,7 +15,7 @@ import java.util.UUID
 
 class FileStorage(
     private val file: File,
-    private val clock: Clock = Clock.systemDefaultZone(),
+    private val clock: Clock,
 ) {
     private val log = LoggerFactory.getLogger(FileStorage::class.java)
 
@@ -58,13 +58,13 @@ class FileStorage(
         return removed
     }
 
-    fun save() {
+    fun save(): Boolean {
         purgeExpired()
         log.info("save: start, {} items -> {}", _items.size, file.name)
         val array = JSONArray()
         _items.values.forEach { array.put(it.json) }
 
-        try {
+        return try {
             file.parentFile?.mkdirs()
             val tmp = File(file.path + ".tmp")
             tmp.writeText(array.toString())
@@ -74,30 +74,32 @@ class FileStorage(
                 tmp.delete()
             }
             log.info("save: done, {} bytes", file.length())
+            true
         } catch (e: IOException) {
             log.error("save: failed to write {}", file.path, e)
+            false
         }
     }
 
-    fun load() {
+    fun load(): Boolean {
         _items.clear()
         if (!file.exists()) {
             log.warn("load: file {} does not exist, starting with empty list", file.name)
-            return
+            return true
         }
 
         val text = try {
             file.readText()
         } catch (e: IOException) {
             log.error("load: failed to read {}", file.path, e)
-            return
+            return false
         }
 
         val array = try {
             JSONArray(text)
         } catch (e: JSONException) {
             log.error("load: file {} is not a JSON array, starting with empty list", file.name, e)
-            return
+            return false
         }
 
         var skipped = 0
@@ -113,6 +115,7 @@ class FileStorage(
         }
         purgeExpired()
         log.debug("load: {} items restored, {} skipped", _items.size, skipped)
+        return true
     }
 
     private fun purgeExpired() {

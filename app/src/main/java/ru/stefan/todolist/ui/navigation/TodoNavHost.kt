@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.toArgb
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -27,18 +28,20 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
-import ru.stefan.todolist.ui.TodoStore
 import ru.stefan.todolist.ui.colorpicker.ColorPickerScreen
 import ru.stefan.todolist.ui.edit.EditTodoRoute
 import ru.stefan.todolist.ui.edit.EditTodoState
+import ru.stefan.todolist.ui.list.TodoListAction
 import ru.stefan.todolist.ui.list.TodoListScreen
+import ru.stefan.todolist.ui.list.TodoListViewModel
+import ru.stefan.todolist.ui.list.toListItem
 
 private const val SCREEN_ANIM_MS = 300
 private const val PICKER_ANIM_MS = 400
 
 @Composable
 fun TodoNavHost(
-    store: TodoStore,
+    listViewModel: TodoListViewModel,
     navController: NavHostController = rememberNavController(),
 ) {
     val drafts = rememberSaveable(saver = EditDrafts.Saver) { EditDrafts() }
@@ -52,20 +55,16 @@ fun TodoNavHost(
         popExitTransition = { slideOutOfContainer(SlideDirection.End, tween(SCREEN_ANIM_MS)) },
     ) {
         composable(Routes.LIST) { entry ->
+            val state by listViewModel.state.collectAsStateWithLifecycle()
             TodoListScreen(
-                items = store.items,
+                state = state,
+                onAction = listViewModel::dispatch,
                 onItemClick = { id ->
                     if (entry.isResumed) navController.navigate(Routes.edit(id)) { launchSingleTop = true }
                 },
                 onAddClick = {
                     if (entry.isResumed) navController.navigate(Routes.edit()) { launchSingleTop = true }
                 },
-                onDoneChange = { item, done -> store.save(item.copy(isDone = done)) },
-                onDelete = { item ->
-                    drafts.remove(item.uid.toString())
-                    store.delete(item)
-                },
-                onRestore = store::restore,
             )
         }
 
@@ -90,7 +89,7 @@ fun TodoNavHost(
             val todoId = entry.arguments?.getString(Routes.ARG_TODO_ID)
             val initialState = remember(todoId) {
                 drafts[todoId]
-                    ?: store.items.find { it.uid.toString() == todoId }?.let(EditTodoState::from)
+                    ?: listViewModel.state.value.items.find { it.uid.toString() == todoId }?.let(EditTodoState::from)
                     ?: EditTodoState()
             }
             val pickedColor by entry.savedStateHandle
@@ -109,7 +108,7 @@ fun TodoNavHost(
                 },
                 onSave = { item ->
                     if (entry.isResumed) {
-                        store.save(item)
+                        listViewModel.dispatch(TodoListAction.Save(item.toListItem()))
                         drafts.remove(todoId)
                         navController.popBackStack()
                     }
