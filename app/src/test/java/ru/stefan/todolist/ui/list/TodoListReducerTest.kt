@@ -24,70 +24,68 @@ class TodoListReducerTest {
     private val c = item("c")
 
     @Test
-    fun `toggle done updates item and asks service to save it`() {
-        val state = TodoListState(items = listOf(a, b), lastRequestId = 5)
+    fun `toggle done asks repository to save, list waits for the flow`() {
+        val state = TodoListState(items = listOf(a, b))
 
         val update = TodoListReducer.reduce(state, TodoListAction.ToggleDone(b.uid, isDone = true))
 
-        val done = b.copy(isDone = true)
-        assertEquals(TodoListState(items = listOf(a, done), lastRequestId = 6), update.state)
-        assertEquals(listOf(TodoListEffect.Save(6, done)), update.effects)
+        assertEquals(state, update.state)
+        assertEquals(listOf(TodoListEffect.Save(b.copy(isDone = true))), update.effects)
     }
 
     @Test
-    fun `delete then undo returns item to its place`() {
-        val state = TodoListState(items = listOf(a, b, c))
+    fun `new list from repository replaces items`() {
+        val state = TodoListState(items = listOf(a), isLoading = true)
 
-        val deleted = TodoListReducer.reduce(state, TodoListAction.Delete(b.uid))
-        assertEquals(listOf(a, c), deleted.state.items)
-        assertEquals(DeletedItem(b, 1), deleted.state.lastDeleted)
-        assertEquals(listOf(TodoListEffect.Delete(1, b.uid)), deleted.effects)
+        val update = TodoListReducer.reduce(state, TodoListAction.ItemsChanged(listOf(a, b)))
 
-        val undone = TodoListReducer.reduce(deleted.state, TodoListAction.UndoDelete)
-        assertEquals(listOf(a, b, c), undone.state.items)
-        assertNull(undone.state.lastDeleted)
-        assertEquals(listOf(TodoListEffect.Restore(2, 1, b)), undone.effects)
-    }
-
-    @Test
-    fun `answer of an older request is ignored`() {
-        val state = TodoListState(items = listOf(a), isLoading = true, lastRequestId = 2)
-
-        val stale = TodoListReducer.reduce(state, TodoListAction.ItemsLoaded(1, listOf(b)))
-        assertEquals(state, stale.state)
-
-        val fresh = TodoListReducer.reduce(state, TodoListAction.ItemsLoaded(2, listOf(c)))
-        assertEquals(listOf(c), fresh.state.items)
-        assertFalse(fresh.state.isLoading)
-    }
-
-    @Test
-    fun `failed save shows error and reloads list`() {
-        val state = TodoListState(items = listOf(a), lastRequestId = 3)
-
-        val update = TodoListReducer.reduce(state, TodoListAction.RequestFailed(3, TodoListError.SAVE))
-
-        assertEquals(TodoListError.SAVE, update.state.error)
+        assertEquals(listOf(a, b), update.state.items)
         assertTrue(update.state.isLoading)
-        assertEquals(listOf(TodoListEffect.Load(4)), update.effects)
-    }
-
-    @Test
-    fun `failed load shows error without retry loop`() {
-        val state = TodoListState(isLoading = true, lastRequestId = 1)
-
-        val update = TodoListReducer.reduce(state, TodoListAction.RequestFailed(1, TodoListError.LOAD))
-
-        assertEquals(TodoListState(error = TodoListError.LOAD, lastRequestId = 1), update.state)
         assertTrue(update.effects.isEmpty())
     }
 
     @Test
-    fun `dismissing old snackbar does not forget newer deletion`() {
-        val state = TodoListState(lastDeleted = DeletedItem(b, 0))
+    fun `delete remembers position, undo restores it`() {
+        val state = TodoListState(items = listOf(a, b, c))
 
-        val update = TodoListReducer.reduce(state, TodoListAction.UndoDismissed(a.uid))
+        val deleted = TodoListReducer.reduce(state, TodoListAction.Delete(b.uid))
+        assertEquals(DeletedItem(b, 1), deleted.state.lastDeleted)
+        assertEquals(listOf(TodoListEffect.Delete(b.uid)), deleted.effects)
+
+        val undone = TodoListReducer.reduce(deleted.state, TodoListAction.UndoDelete)
+        assertNull(undone.state.lastDeleted)
+        assertEquals(listOf(TodoListEffect.Restore(1, b)), undone.effects)
+    }
+
+    @Test
+    fun `refresh shows loading and finishes only on its own answer`() {
+        val first = TodoListReducer.reduce(TodoListState(), TodoListAction.Refresh)
+        assertTrue(first.state.isLoading)
+        assertEquals(listOf(TodoListEffect.Refresh(1)), first.effects)
+
+        val second = TodoListReducer.reduce(first.state, TodoListAction.Refresh)
+        val staleFinish = TodoListReducer.reduce(second.state, TodoListAction.RefreshFinished(1))
+        assertTrue(staleFinish.state.isLoading)
+
+        val finish = TodoListReducer.reduce(second.state, TodoListAction.RefreshFinished(2))
+        assertFalse(finish.state.isLoading)
+    }
+
+    @Test
+    fun `failure of an older refresh is ignored`() {
+        val state = TodoListState(isLoading = true, lastRefreshId = 2)
+
+        val update = TodoListReducer.reduce(state, TodoListAction.RefreshFailed(1))
 
         assertEquals(state, update.state)
+    }
+
+    @Test
+    fun `failed command shows error, items stay`() {
+        val state = TodoListState(items = listOf(a))
+
+        val update = TodoListReducer.reduce(state, TodoListAction.CommandFailed)
+
+        assertEquals(TodoListState(items = listOf(a), error = TodoListError.SAVE), update.state)
     }
 }

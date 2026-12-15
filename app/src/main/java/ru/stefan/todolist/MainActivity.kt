@@ -15,9 +15,9 @@ class MainActivity : ComponentActivity() {
 
     private val log = LoggerFactory.getLogger(MainActivity::class.java)
 
-    private val listViewModel: TodoListViewModel by viewModels {
-        (application as TodoApplication).graph.todoListViewModelFactory
-    }
+    private val graph by lazy { (application as TodoApplication).graph }
+
+    private val listViewModel: TodoListViewModel by viewModels { graph.todoListViewModelFactory }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
@@ -27,7 +27,10 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             ToDosTheme {
-                TodoNavHost(listViewModel = listViewModel)
+                TodoNavHost(
+                    listViewModel = listViewModel,
+                    editViewModelFactory = graph.editTodoViewModelFactory,
+                )
             }
         }
     }

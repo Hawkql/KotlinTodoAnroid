@@ -18,12 +18,15 @@ class TodoListViewModel(
     val state: StateFlow<TodoListState> = _state.asStateFlow()
 
     init {
+        viewModelScope.launch {
+            service.observeItems().collect(::dispatch)
+        }
         dispatch(TodoListAction.Refresh)
     }
 
     fun dispatch(action: TodoListAction) {
         val update = reduce(_state.value, action)
-        log.debug("dispatch: {}, last request #{}", action::class.simpleName, update.state.lastRequestId)
+        log.debug("dispatch: {}", action::class.simpleName)
         _state.value = update.state
         update.effects.forEach(::execute)
     }
@@ -31,12 +34,12 @@ class TodoListViewModel(
     private fun execute(effect: TodoListEffect) {
         viewModelScope.launch {
             val result = when (effect) {
-                is TodoListEffect.Load -> service.load(effect.requestId)
-                is TodoListEffect.Save -> service.save(effect.requestId, effect.item)
-                is TodoListEffect.Delete -> service.delete(effect.requestId, effect.uid)
-                is TodoListEffect.Restore -> service.restore(effect.requestId, effect.index, effect.item)
+                is TodoListEffect.Refresh -> service.refresh(effect.requestId)
+                is TodoListEffect.Save -> service.save(effect.item)
+                is TodoListEffect.Delete -> service.delete(effect.uid)
+                is TodoListEffect.Restore -> service.restore(effect.index, effect.item)
             }
-            dispatch(result)
+            result?.let(::dispatch)
         }
     }
 }

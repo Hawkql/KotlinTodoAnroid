@@ -52,9 +52,12 @@ import java.util.UUID
  *   Чистая функция, зависимостей нет.
  * - TodoListViewModel: TodoListAction → StateFlow<TodoListState>.
  *   Зависимости: TodoListService, функция reduce, Logger.
- * - TodoListService (FileTodoListService): эффект → TodoListAction (ItemsLoaded / RequestFailed).
- *   Зависимости: FileStorage, CoroutineDispatcher.
- * - AppGraph: создаёт и связывает FileStorage, сервис, фабрику ViewModel.
+ * - TodoListService (RepositoryTodoListService): Flow списка → ItemsChanged;
+ *   эффект → команда репозиторию, ошибка → RefreshFailed / CommandFailed.
+ *   Зависимости: TodoRepository, Logger.
+ * - TodoRepository (DefaultTodoRepository): Flow<List<TodoItem>> + suspend-команды.
+ *   Зависимости: TodoCache (файл, работает на фоновом потоке), TodoRemoteDataSource (заглушки), CoroutineScope.
+ * - AppGraph: создаёт и связывает хранилище, кэш, сеть, репозиторий, сервис, фабрики ViewModel.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

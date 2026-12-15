@@ -3,6 +3,9 @@ package ru.stefan.todolist.ui.list
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -11,6 +14,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
 import org.slf4j.helpers.NOPLogger
@@ -31,57 +35,73 @@ class TodoListViewModelTest {
     private fun item(text: String) =
         TodoListItem(UUID.randomUUID(), text, Importance.NORMAL, -1, null, isDone = false)
 
-    private val oldList = listOf(item("старый ответ"))
-    private val newList = listOf(item("свежий ответ"))
+    /**
+     * Поддельный сервис: список живёт в MutableStateFlow (как в репозитории).
+     * Первое обновление медленное (500 мс) и падает, второе быстрое (100 мс) и успешное.
+     */
+    private inner class FakeService : TodoListService {
+        val items = MutableStateFlow(listOf(item("из кэша")))
+        private var refreshes = 0
 
-    /** Первый запрос отвечает через 500 мс, второй — через 100 мс: второй приходит раньше. */
-    private inner class SlowFirstService : TodoListService {
-        private var calls = 0
+        override fun observeItems(): Flow<TodoListAction> = items.map { TodoListAction.ItemsChanged(it) }
 
-        override suspend fun load(requestId: Long): TodoListAction {
-            calls++
-            return if (calls == 1) {
+        override suspend fun refresh(requestId: Long): TodoListAction {
+            refreshes++
+            return if (refreshes == 1) {
                 delay(500)
-                TodoListAction.ItemsLoaded(requestId, oldList)
+                TodoListAction.RefreshFailed(requestId)
             } else {
                 delay(100)
-                TodoListAction.ItemsLoaded(requestId, newList)
+                TodoListAction.RefreshFinished(requestId)
             }
         }
 
-        override suspend fun save(requestId: Long, item: TodoListItem) = error("not used")
-        override suspend fun delete(requestId: Long, uid: UUID) = error("not used")
-        override suspend fun restore(requestId: Long, index: Int, item: TodoListItem) = error("not used")
+        override suspend fun save(item: TodoListItem): TodoListAction? {
+            items.value = items.value.map { if (it.uid == item.uid) item else it }
+            return null
+        }
+
+        override suspend fun delete(uid: UUID): TodoListAction? = null
+        override suspend fun restore(index: Int, item: TodoListItem): TodoListAction? = null
     }
 
-    /** Наивный исполнитель: применяет любой ответ, не глядя на номер запроса. */
     private val naiveReduce: TodoListReduce = { state, action ->
-        if (action is TodoListAction.ItemsLoaded) {
-            TodoListUpdate(state.copy(items = action.items, isLoading = false))
+        if (action is TodoListAction.RefreshFailed) {
+            TodoListUpdate(state.copy(isLoading = false, error = TodoListError.LOAD))
         } else {
             TodoListReducer.reduce(state, action)
         }
     }
 
-    private fun viewModel(reduce: TodoListReduce) =
-        TodoListViewModel(SlowFirstService(), reduce, NOPLogger.NOP_LOGGER)
-
     @Test
-    fun `naive reducer shows stale answer`() = runTest(dispatcher) {
-        val vm = viewModel(naiveReduce) // init: запрос #1 (медленный)
-        vm.dispatch(TodoListAction.Refresh) // запрос #2 (быстрый)
+    fun `list follows repository flow`() = runTest(dispatcher) {
+        val service = FakeService()
+        val vm = TodoListViewModel(service, TodoListReducer::reduce, NOPLogger.NOP_LOGGER)
         advanceUntilIdle()
 
-        assertEquals(oldList, vm.state.value.items)
+        val first = vm.state.value.items.single()
+        vm.dispatch(TodoListAction.ToggleDone(first.uid, isDone = true))
+        advanceUntilIdle()
+
+        assertEquals(listOf(first.copy(isDone = true)), vm.state.value.items)
     }
 
     @Test
-    fun `reducer ignores late answer of older request`() = runTest(dispatcher) {
-        val vm = viewModel(TodoListReducer::reduce)
+    fun `naive reducer shows error of the stale refresh`() = runTest(dispatcher) {
+        val vm = TodoListViewModel(FakeService(), naiveReduce, NOPLogger.NOP_LOGGER) // обновление #1, медленное
+        vm.dispatch(TodoListAction.Refresh) // #2, быстрое
+        advanceUntilIdle()
+
+        assertEquals(TodoListError.LOAD, vm.state.value.error)
+    }
+
+    @Test
+    fun `reducer ignores late answer of older refresh`() = runTest(dispatcher) {
+        val vm = TodoListViewModel(FakeService(), TodoListReducer::reduce, NOPLogger.NOP_LOGGER)
         vm.dispatch(TodoListAction.Refresh)
         advanceUntilIdle()
 
-        assertEquals(newList, vm.state.value.items)
+        assertNull(vm.state.value.error)
         assertFalse(vm.state.value.isLoading)
     }
 }

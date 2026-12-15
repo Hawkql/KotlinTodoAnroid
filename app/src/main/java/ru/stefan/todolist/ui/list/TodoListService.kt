@@ -1,14 +1,17 @@
 package ru.stefan.todolist.ui.list
 
+import kotlinx.coroutines.flow.Flow
 import java.util.UUID
 
 interface TodoListService {
 
-    suspend fun load(requestId: Long): TodoListAction
+    fun observeItems(): Flow<TodoListAction>
 
-    suspend fun save(requestId: Long, item: TodoListItem): TodoListAction
+    suspend fun refresh(requestId: Long): TodoListAction
 
-    suspend fun delete(requestId: Long, uid: UUID): TodoListAction
+    suspend fun save(item: TodoListItem): TodoListAction?
 
-    suspend fun restore(requestId: Long, index: Int, item: TodoListItem): TodoListAction
+    suspend fun delete(uid: UUID): TodoListAction?
+
+    suspend fun restore(index: Int, item: TodoListItem): TodoListAction?
 }

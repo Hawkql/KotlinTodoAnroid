@@ -12,6 +12,7 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -20,7 +21,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.toArgb
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -30,11 +33,9 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import ru.stefan.todolist.ui.colorpicker.ColorPickerScreen
 import ru.stefan.todolist.ui.edit.EditTodoRoute
-import ru.stefan.todolist.ui.edit.EditTodoState
-import ru.stefan.todolist.ui.list.TodoListAction
+import ru.stefan.todolist.ui.edit.EditTodoViewModel
 import ru.stefan.todolist.ui.list.TodoListScreen
 import ru.stefan.todolist.ui.list.TodoListViewModel
-import ru.stefan.todolist.ui.list.toListItem
 
 private const val SCREEN_ANIM_MS = 300
 private const val PICKER_ANIM_MS = 400
@@ -42,6 +43,7 @@ private const val PICKER_ANIM_MS = 400
 @Composable
 fun TodoNavHost(
     listViewModel: TodoListViewModel,
+    editViewModelFactory: ViewModelProvider.Factory,
     navController: NavHostController = rememberNavController(),
 ) {
     val drafts = rememberSaveable(saver = EditDrafts.Saver) { EditDrafts() }
@@ -87,17 +89,22 @@ fun TodoNavHost(
             },
         ) { entry ->
             val todoId = entry.arguments?.getString(Routes.ARG_TODO_ID)
-            val initialState = remember(todoId) {
-                drafts[todoId]
-                    ?: listViewModel.state.value.items.find { it.uid.toString() == todoId }?.let(EditTodoState::from)
-                    ?: EditTodoState()
-            }
+            val editViewModel: EditTodoViewModel = viewModel(factory = editViewModelFactory)
+            val editState by editViewModel.state.collectAsStateWithLifecycle()
             val pickedColor by entry.savedStateHandle
                 .getStateFlow<Int?>(Routes.RESULT_PICKED_COLOR, null)
                 .collectAsState()
 
-            EditTodoRoute(
-                initialState = initialState,
+            LaunchedEffect(editState.isSaved) {
+                if (editState.isSaved) {
+                    drafts.remove(todoId)
+                    navController.popBackStack()
+                }
+            }
+
+            val loaded = editState.initial
+            if (loaded != null) EditTodoRoute(
+                initialState = remember(todoId) { drafts[todoId] ?: loaded },
                 onDraftChange = { drafts.put(todoId, it) },
                 pickedColorArgb = pickedColor,
                 onPickedColorConsumed = { entry.savedStateHandle[Routes.RESULT_PICKED_COLOR] = null },
@@ -106,13 +113,7 @@ fun TodoNavHost(
                         navController.navigate(Routes.colorPicker(color.toArgb())) { launchSingleTop = true }
                     }
                 },
-                onSave = { item ->
-                    if (entry.isResumed) {
-                        listViewModel.dispatch(TodoListAction.Save(item.toListItem()))
-                        drafts.remove(todoId)
-                        navController.popBackStack()
-                    }
-                },
+                onSave = { item -> if (entry.isResumed) editViewModel.save(item) },
                 onBack = { if (entry.isResumed) navController.popBackStack() },
             )
         }

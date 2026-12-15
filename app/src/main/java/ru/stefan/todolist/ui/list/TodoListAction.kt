@@ -8,8 +8,6 @@ sealed interface TodoListAction {
 
     data class ToggleDone(val uid: UUID, val isDone: Boolean) : TodoListAction
 
-    data class Save(val item: TodoListItem) : TodoListAction
-
     data class Delete(val uid: UUID) : TodoListAction
 
     data object UndoDelete : TodoListAction
@@ -18,7 +16,13 @@ sealed interface TodoListAction {
 
     data object ErrorShown : TodoListAction
 
-    data class ItemsLoaded(val requestId: Long, val items: List<TodoListItem>) : TodoListAction
+    data class ItemsChanged(val items: List<TodoListItem>) : TodoListAction
 
-    data class RequestFailed(val requestId: Long, val error: TodoListError) : TodoListAction
+    data class RefreshFinished(val requestId: Long) : TodoListAction
+
+    data class RefreshFailed(val requestId: Long) : TodoListAction
+
+    data object LoadFailed : TodoListAction
+
+    data object CommandFailed : TodoListAction
 }
