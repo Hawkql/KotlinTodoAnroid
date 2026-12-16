@@ -11,6 +11,8 @@ slf4j = "2.0.17"
 logbackAndroid = "3.0.0"
 junit = "4.13.2"
 robolectric = "4.18.1"
+retrofit = "3.0.0"
+okhttp = "5.5.1"
 
 [libraries]
 # Compose
@@ -35,6 +37,13 @@ androidx-core-splashscreen = { group = "androidx.core", name = "core-splashscree
 # Логирование: фасад SLF4J + реализация logback-android
 slf4j-api = { group = "org.slf4j", name = "slf4j-api", version.ref = "slf4j" }
 logback-android = { group = "com.github.tony19", name = "logback-android", version.ref = "logbackAndroid" }
+
+# Сеть: Retrofit (описание API интерфейсом) + конвертер Gson, OkHttp (HTTP-клиент)
+retrofit = { group = "com.squareup.retrofit2", name = "retrofit", version.ref = "retrofit" }
+retrofit-converter-gson = { group = "com.squareup.retrofit2", name = "converter-gson", version.ref = "retrofit" }
+okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp" }
+okhttp-logging-interceptor = { group = "com.squareup.okhttp3", name = "logging-interceptor", version.ref = "okhttp" }
+okhttp-mockwebserver = { group = "com.squareup.okhttp3", name = "mockwebserver3", version.ref = "okhttp" }
 
 # Тесты
 junit = { group = "junit", name = "junit", version.ref = "junit" }

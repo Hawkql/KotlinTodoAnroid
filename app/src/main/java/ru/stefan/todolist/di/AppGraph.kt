@@ -1,6 +1,7 @@
 package ru.stefan.todolist.di
 
 import android.content.Context
+import android.os.Build
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.createSavedStateHandle
@@ -10,10 +11,13 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import org.slf4j.LoggerFactory
+import ru.stefan.todolist.BuildConfig
 import ru.stefan.todolist.data.local.FileStorage
 import ru.stefan.todolist.data.local.TodoCache
-import ru.stefan.todolist.data.remote.StubTodoRemoteDataSource
+import ru.stefan.todolist.data.remote.NetworkTodoRemoteDataSource
+import ru.stefan.todolist.data.remote.StorageObjectMapper
 import ru.stefan.todolist.data.remote.TodoRemoteDataSource
+import ru.stefan.todolist.data.remote.api.TodoApiFactory
 import ru.stefan.todolist.data.repository.DefaultTodoRepository
 import ru.stefan.todolist.data.repository.TodoRepository
 import ru.stefan.todolist.ui.edit.EditTodoViewModel
@@ -42,9 +46,17 @@ class AppGraph(context: Context) {
         ioDispatcher = Dispatchers.IO,
     )
 
-    private val remote: TodoRemoteDataSource = StubTodoRemoteDataSource(
-        delayMillis = NETWORK_DELAY_MS,
-        log = LoggerFactory.getLogger(StubTodoRemoteDataSource::class.java),
+    private val remote: TodoRemoteDataSource = NetworkTodoRemoteDataSource(
+        api = TodoApiFactory.create(
+            baseUrl = BuildConfig.TODO_API_URL,
+            token = BuildConfig.TODO_API_TOKEN,
+            log = LoggerFactory.getLogger("OkHttp"),
+        ),
+        mapper = StorageObjectMapper(
+            deviceId = "${Build.MANUFACTURER} ${Build.MODEL}",
+            clock = clock,
+        ),
+        log = LoggerFactory.getLogger(NetworkTodoRemoteDataSource::class.java),
     )
 
     private val repository: TodoRepository = DefaultTodoRepository(
@@ -84,6 +96,5 @@ class AppGraph(context: Context) {
 
     private companion object {
         const val TODOS_FILE = "todos.json"
-        const val NETWORK_DELAY_MS = 500L
     }
 }

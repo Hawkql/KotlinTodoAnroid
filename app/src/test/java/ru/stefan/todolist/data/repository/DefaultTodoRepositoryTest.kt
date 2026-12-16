@@ -11,7 +11,6 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -41,13 +40,18 @@ class DefaultTodoRepositoryTest {
             return serverItems
         }
 
-        override suspend fun upload(item: TodoItem) {
+        override suspend fun create(item: TodoItem) {
+            delay(1000)
+            calls += "create ${item.text}"
+        }
+
+        override suspend fun update(item: TodoItem) {
             delay(500)
-            calls += "upload ${item.text}"
+            calls += "update ${item.text}"
         }
 
         override suspend fun delete(uid: UUID) {
-            delay(500)
+            delay(100)
             calls += "delete $uid"
         }
     }
@@ -56,7 +60,7 @@ class DefaultTodoRepositoryTest {
 
     private fun TestScope.appScope() = CoroutineScope(SupervisorJob() + StandardTestDispatcher(testScheduler))
 
-    private fun TestScope.repository(remote: FakeRemote, externalScope: CoroutineScope) = DefaultTodoRepository(
+    private fun TestScope.repository(remote: TodoRemoteDataSource, externalScope: CoroutineScope) = DefaultTodoRepository(
         cache = TodoCache(
             FileStorage(File(tmp.root, "todos.json"), Clock.systemDefaultZone()),
             StandardTestDispatcher(testScheduler),
@@ -87,23 +91,49 @@ class DefaultTodoRepositoryTest {
     }
 
     @Test
-    fun `commands update cache and call backend`() = runTest {
+    fun `commands call matching backend method strictly in order`() = runTest {
         val remote = FakeRemote()
         val scope = appScope()
         val repo = repository(remote, scope)
         val a = item("a")
 
         repo.save(a)
+        repo.save(a.copy(text = "a2"))
         repo.delete(a.uid)
+        repo.restore(0, a)
         advanceUntilIdle()
 
-        assertEquals(listOf("upload a", "delete ${a.uid}"), remote.calls)
-        assertTrue(repo.observeTodos().first().isEmpty())
+        assertEquals(listOf("create a", "update a2", "delete ${a.uid}", "create a"), remote.calls)
+        assertEquals(listOf(a), repo.observeTodos().first())
         scope.cancel()
     }
 
     @Test
-    fun `refresh merges items from backend into cache`() = runTest {
+    fun `failed backend call does not stop the queue`() = runTest {
+        val remote = object : TodoRemoteDataSource {
+            val calls = mutableListOf<String>()
+            override suspend fun fetchAll(): List<TodoItem> = emptyList()
+            override suspend fun create(item: TodoItem) {
+                calls += "create ${item.text}"
+                if (item.text == "bad") error("500")
+            }
+            override suspend fun update(item: TodoItem) = Unit
+            override suspend fun delete(uid: UUID) = Unit
+        }
+        val scope = appScope()
+        val repo = repository(remote, scope)
+
+        repo.save(item("bad"))
+        repo.save(item("good"))
+        advanceUntilIdle()
+
+        assertEquals(listOf("create bad", "create good"), remote.calls)
+        assertEquals(listOf("bad", "good"), repo.observeTodos().first().map { it.text })
+        scope.cancel()
+    }
+
+    @Test
+    fun `refresh replaces cache with list from backend`() = runTest {
         val fromServer = item("с сервера")
         val scope = appScope()
         val repo = repository(FakeRemote(serverItems = listOf(fromServer)), scope)
@@ -112,7 +142,7 @@ class DefaultTodoRepositoryTest {
 
         repo.refreshFromBackend()
 
-        assertEquals(listOf(local, fromServer), repo.observeTodos().first())
+        assertEquals(listOf(fromServer), repo.observeTodos().first())
         assertEquals(fromServer, repo.getTodo(fromServer.uid))
         scope.cancel()
     }

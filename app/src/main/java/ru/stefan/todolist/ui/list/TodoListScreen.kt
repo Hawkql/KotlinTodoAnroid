@@ -56,7 +56,7 @@ import java.util.UUID
  *   эффект → команда репозиторию, ошибка → RefreshFailed / CommandFailed.
  *   Зависимости: TodoRepository, Logger.
  * - TodoRepository (DefaultTodoRepository): Flow<List<TodoItem>> + suspend-команды.
- *   Зависимости: TodoCache (файл, работает на фоновом потоке), TodoRemoteDataSource (заглушки), CoroutineScope.
+ *   Зависимости: TodoCache (файл, работает на фоновом потоке), TodoRemoteDataSource (сеть: Retrofit + OkHttp), CoroutineScope.
  * - AppGraph: создаёт и связывает хранилище, кэш, сеть, репозиторий, сервис, фабрики ViewModel.
  */
 @OptIn(ExperimentalMaterial3Api::class)

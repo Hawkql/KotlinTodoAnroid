@@ -1,6 +1,7 @@
 package ru.stefan.todolist.data.repository
 
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filterNotNull
@@ -24,6 +25,13 @@ class DefaultTodoRepository(
 
     private val todos = MutableStateFlow<List<TodoItem>?>(null)
     private val loadMutex = Mutex()
+    private val outbox = Channel<BackendCall>(Channel.UNLIMITED)
+
+    init {
+        externalScope.launch {
+            for (call in outbox) send(call)
+        }
+    }
 
     override fun observeTodos(): Flow<List<TodoItem>> =
         todos.onStart { ensureLoaded() }.filterNotNull()
@@ -31,15 +39,20 @@ class DefaultTodoRepository(
     override suspend fun getTodo(uid: UUID): TodoItem? = cache.get(uid)
 
     override suspend fun save(item: TodoItem) {
+        val isNew = cache.get(item.uid) == null
         cache.put(item)
         publish()
-        sendToBackend("upload ${item.uid}") { remote.upload(item) }
+        if (isNew) {
+            sendToBackend("create ${item.uid}") { remote.create(item) }
+        } else {
+            sendToBackend("update ${item.uid}") { remote.update(item) }
+        }
     }
 
     override suspend fun restore(index: Int, item: TodoItem) {
         cache.insert(index, item)
         publish()
-        sendToBackend("upload ${item.uid}") { remote.upload(item) }
+        sendToBackend("create ${item.uid}") { remote.create(item) }
     }
 
     override suspend fun delete(uid: UUID) {
@@ -50,11 +63,7 @@ class DefaultTodoRepository(
     }
 
     override suspend fun refreshFromBackend() {
-        val remoteItems = remote.fetchAll()
-        if (remoteItems.isNotEmpty()) {
-            val merged = (cache.loadAll() + remoteItems).associateBy { it.uid }.values.toList()
-            cache.saveAll(merged)
-        }
+        cache.saveAll(remote.fetchAll())
         publish()
     }
 
@@ -70,14 +79,18 @@ class DefaultTodoRepository(
     }
 
     private fun sendToBackend(what: String, call: suspend () -> Unit) {
-        externalScope.launch {
-            try {
-                call()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                log.error("backend call failed: {}", what, e)
-            }
+        outbox.trySend(BackendCall(what, call))
+    }
+
+    private suspend fun send(call: BackendCall) {
+        try {
+            call.run()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            log.error("backend call failed: {}", call.what, e)
         }
     }
+
+    private class BackendCall(val what: String, val run: suspend () -> Unit)
 }
