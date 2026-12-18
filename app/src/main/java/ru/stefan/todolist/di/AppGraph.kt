@@ -7,13 +7,15 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import androidx.room.Room
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import org.slf4j.LoggerFactory
 import ru.stefan.todolist.BuildConfig
-import ru.stefan.todolist.data.local.FileStorage
+import ru.stefan.todolist.data.local.RoomTodoCache
 import ru.stefan.todolist.data.local.TodoCache
+import ru.stefan.todolist.data.local.db.TodoDatabase
 import ru.stefan.todolist.data.remote.NetworkTodoRemoteDataSource
 import ru.stefan.todolist.data.remote.StorageObjectMapper
 import ru.stefan.todolist.data.remote.TodoRemoteDataSource
@@ -26,7 +28,6 @@ import ru.stefan.todolist.ui.list.TodoListReducer
 import ru.stefan.todolist.ui.list.TodoListService
 import ru.stefan.todolist.ui.list.TodoListViewModel
 import ru.stefan.todolist.ui.navigation.Routes
-import java.io.File
 import java.time.Clock
 import java.util.UUID
 
@@ -36,15 +37,11 @@ class AppGraph(context: Context) {
 
     private val clock: Clock = Clock.systemDefaultZone()
 
-    private val storage = FileStorage(
-        file = File(context.filesDir, TODOS_FILE),
-        clock = clock,
-    )
+    private val database = Room.databaseBuilder(context, TodoDatabase::class.java, TodoDatabase.NAME)
+        .setQueryCoroutineContext(Dispatchers.IO)
+        .build()
 
-    private val cache = TodoCache(
-        storage = storage,
-        ioDispatcher = Dispatchers.IO,
-    )
+    private val cache: TodoCache = RoomTodoCache(database.todoDao())
 
     private val remote: TodoRemoteDataSource = NetworkTodoRemoteDataSource(
         api = TodoApiFactory.create(
@@ -93,8 +90,4 @@ class AppGraph(context: Context) {
 
     private fun SavedStateHandle.todoId(): UUID? =
         get<String>(Routes.ARG_TODO_ID)?.let { runCatching { UUID.fromString(it) }.getOrNull() }
-
-    private companion object {
-        const val TODOS_FILE = "todos.json"
-    }
 }

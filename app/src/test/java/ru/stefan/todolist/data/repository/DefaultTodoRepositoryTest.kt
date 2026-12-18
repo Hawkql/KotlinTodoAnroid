@@ -1,5 +1,6 @@
 package ru.stefan.todolist.data.repository
 
+import androidx.room.Room
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -10,26 +11,28 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
+import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.slf4j.helpers.NOPLogger
-import ru.stefan.todolist.data.local.FileStorage
-import ru.stefan.todolist.data.local.TodoCache
+import ru.stefan.todolist.data.local.RoomTodoCache
+import ru.stefan.todolist.data.local.db.TodoDatabase
 import ru.stefan.todolist.data.remote.TodoRemoteDataSource
 import ru.stefan.todolist.domain.model.Importance
 import ru.stefan.todolist.domain.model.TodoItem
-import java.io.File
-import java.time.Clock
 import java.util.UUID
 
 @RunWith(RobolectricTestRunner::class)
 class DefaultTodoRepositoryTest {
-    @get:Rule
-    val tmp = TemporaryFolder()
+    private var db: TodoDatabase? = null
+
+    @After
+    fun tearDown() {
+        db?.close()
+    }
 
     private class FakeRemote(var serverItems: List<TodoItem> = emptyList()) : TodoRemoteDataSource {
         val calls = mutableListOf<String>()
@@ -60,11 +63,14 @@ class DefaultTodoRepositoryTest {
 
     private fun TestScope.appScope() = CoroutineScope(SupervisorJob() + StandardTestDispatcher(testScheduler))
 
+    private fun TestScope.database(): TodoDatabase =
+        Room.inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(), TodoDatabase::class.java)
+            .setQueryCoroutineContext(StandardTestDispatcher(testScheduler))
+            .build()
+            .also { db = it }
+
     private fun TestScope.repository(remote: TodoRemoteDataSource, externalScope: CoroutineScope) = DefaultTodoRepository(
-        cache = TodoCache(
-            FileStorage(File(tmp.root, "todos.json"), Clock.systemDefaultZone()),
-            StandardTestDispatcher(testScheduler),
-        ),
+        cache = RoomTodoCache(database().todoDao()),
         remote = remote,
         externalScope = externalScope,
         log = NOPLogger.NOP_LOGGER,
